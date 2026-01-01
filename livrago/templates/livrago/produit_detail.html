@@ -1,0 +1,177 @@
+{% extends 'livrago/base.html' %}
+
+{% block title %}{{ produit.nom }} - LivraGo{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <nav aria-label="breadcrumb" class="mb-4">
+        <ol class="breadcrumb">
+            <li class="breadcrumb-item"><a href="{% url 'livrago:home' %}">Accueil</a></li>
+            <li class="breadcrumb-item"><a href="{% url 'livrago:produit_list' %}">Produits</a></li>
+            <li class="breadcrumb-item active" aria-current="page">{{ produit.nom }}</li>
+        </ol>
+    </nav>
+
+    <div class="row">
+        <!-- Image du produit -->
+        <div class="col-md-6 mb-4">
+            <div class="produit-image-container">
+                {% if produit.image %}
+                <img src="{{ produit.image.url }}" alt="{{ produit.nom }}" class="img-fluid rounded">
+                {% else %}
+                <img src="https://via.placeholder.com/500x500?text=Image+non+disponible" alt="{{ produit.nom }}"
+                    class="img-fluid rounded">
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Informations du produit -->
+        <div class="col-md-6">
+            <h1 class="mb-3">{{ produit.nom }}</h1>
+            <div class="produit-categorie mb-3">
+                <span class="badge bg-primary">{{ produit.categorie }}</span>
+            </div>
+            <div class="produit-prix mb-4">
+                <h2 class="text-primary">{{ produit.prix }} MAD</h2>
+            </div>
+            <div class="produit-stock mb-4">
+                {% if produit.stock > 0 %}
+                <span class="text-success"><i class="bx bx-check-circle"></i> En stock</span>
+                {% else %}
+                <span class="text-danger"><i class="bx bx-x-circle"></i> Rupture de stock</span>
+                {% endif %}
+            </div>
+            <div class="produit-description mb-4">
+                <h4>Description</h4>
+                <p>{{ produit.description|linebreaks }}</p>
+            </div>
+            {% if produit.stock > 0 %}
+            <div class="d-flex align-items-center mb-4">
+                <div class="input-group me-3" style="width: 150px;">
+                    <button class="btn btn-outline-secondary" type="button" id="decrement">-</button>
+                    <input type="number" class="form-control text-center" id="quantity" value="1" min="1"
+                        max="{{ produit.stock }}">
+                    <button class="btn btn-outline-secondary" type="button" id="increment">+</button>
+                </div>
+                <button class="btn btn-primary" id="add-to-cart" data-produit-id="{{ produit.id }}">
+                    <i class="bx bx-cart-add"></i> Ajouter au panier
+                </button>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Produits similaires -->
+    {% if produits_similaires %}
+    <div class="mt-5">
+        <h3 class="mb-4">
+            Produits suggérés
+            <span class="badge bg-success fs-6" title="Basé sur les achats fréquents et la catégorie">Suggéré par
+                Neo4j</span>
+        </h3>
+        <p class="text-muted mb-4"><em>"Parce que d'autres clients ont acheté ça avec {{ produit.nom }}"</em></p>
+        <div class="row">
+            {% for produit_similaire in produits_similaires %}
+            <div class="col-md-3 mb-4">
+                <div class="card h-100">
+                    <a href="{% url 'livrago:produit_detail' produit_similaire.id %}" class="text-decoration-none">
+                        {% if produit_similaire.image %}
+                        <img src="{{ produit_similaire.image.url }}" class="card-img-top"
+                            alt="{{ produit_similaire.nom }}">
+                        {% else %}
+                        <img src="https://via.placeholder.com/300x300?text=Image" class="card-img-top"
+                            alt="{{ produit_similaire.nom }}">
+                        {% endif %}
+                        <div class="card-body">
+                            <h5 class="card-title text-dark">{{ produit_similaire.nom }}</h5>
+                            <p class="card-text text-primary">{{ produit_similaire.prix }} MAD</p>
+                        </div>
+                    </a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const quantityInput = document.getElementById('quantity');
+        const decrementBtn = document.getElementById('decrement');
+        const incrementBtn = document.getElementById('increment');
+        const addToCartBtn = document.getElementById('add-to-cart');
+
+        if (decrementBtn && incrementBtn && quantityInput) {
+            decrementBtn.addEventListener('click', function () {
+                const currentValue = parseInt(quantityInput.value);
+                if (currentValue > 1) {
+                    quantityInput.value = currentValue - 1;
+                }
+            });
+
+            incrementBtn.addEventListener('click', function () {
+                const currentValue = parseInt(quantityInput.value);
+                const maxValue = parseInt(quantityInput.max);
+                if (currentValue < maxValue) {
+                    quantityInput.value = currentValue + 1;
+                }
+            });
+        }
+
+        if (addToCartBtn) {
+            addToCartBtn.addEventListener('click', function () {
+                const produitId = this.dataset.produitId;
+                const quantity = parseInt(quantityInput.value);
+
+                fetch('/ajouter-au-panier/', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRFToken': getCookie('csrftoken')
+                    },
+                    body: JSON.stringify({
+                        produit_id: produitId,
+                        quantite: quantity
+                    })
+                })
+                    .then(response => response.json())
+                    .then(data => {
+                        if (data.success) {
+                            // Mettre à jour le nombre d'articles dans l'icône du panier
+                            const cartCount = document.querySelector('.cart-icon span');
+                            if (cartCount) {
+                                const currentCount = parseInt(cartCount.textContent);
+                                cartCount.textContent = currentCount + quantity;
+                            }
+                            // Afficher un message de succès
+                            alert('Produit ajouté au panier avec succès !');
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Erreur:', error);
+                        alert('Une erreur est survenue lors de l\'ajout au panier.');
+                    });
+            });
+        }
+
+        // Fonction pour récupérer le token CSRF
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+    });
+</script>
+{% endblock %}

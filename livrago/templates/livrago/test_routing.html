@@ -1,0 +1,66 @@
+{% extends 'livrago/base.html' %}
+
+{% block title %}Test Routing Neo4j - LivraGo{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <h1 class="mb-4">Optimisation de Livraison (Neo4j Routing)</h1>
+
+    <div class="card mb-4">
+        <div class="card-header bg-primary text-white">
+            Simulation de demande de livraison
+        </div>
+        <div class="card-body">
+            <p>Entrez les coordonnées du point de retrait pour trouver le livreur le plus proche.</p>
+            <form method="post">
+                {% csrf_token %}
+                <div class="row mb-3">
+                    <div class="col-md-6">
+                        <label for="lat" class="form-label">Latitude</label>
+                        <input type="text" class="form-control" id="lat" name="lat"
+                            value="{{ simulated_lat|default:'33.5850' }}">
+                        <div class="form-text">Ex: 33.5850 (Maarif, Casablanca)</div>
+                    </div>
+                    <div class="col-md-6">
+                        <label for="lon" class="form-label">Longitude</label>
+                        <input type="text" class="form-control" id="lon" name="lon"
+                            value="{{ simulated_lon|default:'-7.6200' }}">
+                        <div class="form-text">Ex: -7.6200</div>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-success">
+                    <i class="bx bx-search-alt"></i> Trouver le livreur le plus proche
+                </button>
+            </form>
+        </div>
+    </div>
+
+    {% if livreur %}
+    <div class="alert alert-success">
+        <h4><i class="bx bx-check-circle"></i> Livreur trouvé !</h4>
+        <hr>
+        <p><strong>Nom d'utilisateur :</strong> {{ livreur.username }}</p>
+        <p><strong>Distance calculée (Euclidienne) :</strong> {{ distance }}</p>
+        <p><strong>Position du livreur :</strong> {{ livreur.latitude }}, {{ livreur.longitude }}</p>
+        {% if livreur_django %}
+        <p class="mb-0"><em>Ce livreur existe aussi dans la base MySQL ({{ livreur_django.email }}).</em></p>
+        {% endif %}
+    </div>
+    {% endif %}
+
+    {% if error %}
+    <div class="alert alert-danger">
+        <i class="bx bx-error"></i> {{ error }}
+    </div>
+    {% endif %}
+
+    <div class="mt-4">
+        <h5>Données de test (dans Neo4j) :</h5>
+        <ul>
+            <li>Livreur 1 : 33.5731, -7.5898 (Centre)</li>
+            <li>Livreur 2 : 33.5800, -7.6000</li>
+            <li>Livreur 3 : 33.5900, -7.6100 (Indisponible)</li>
+        </ul>
+    </div>
+</div>
+{% endblock %}
